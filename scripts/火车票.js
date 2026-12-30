@@ -71,7 +71,7 @@ const InfoLogic = (() => {
   function countdownEvent(event, now = new Date()) {
     if (!event.calendar || event.calendar === "once") return { ...event, nextDate: event.date, days: daysUntil(event.date, now) };
     const [birthYear, month, day] = birthdayParts(event);
-    let nextDate;
+    let nextDate, targetYear = birthYear;
     // 农历腊月可能落在下一阳历年，必须从上一农历年开始查找。
     for (let year = Math.max(birthYear, now.getFullYear() - (event.calendar === "lunar" ? 1 : 0)); year <= (event.calendar === "lunar" ? 2100 : 9999); year++) {
       if (event.calendar === "lunar") {
@@ -81,14 +81,17 @@ const InfoLogic = (() => {
         const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
         nextDate = dateString(year, month, Math.min(day, last));
       }
-      if (daysUntil(nextDate, now) >= 0) break;
+      if (daysUntil(nextDate, now) >= 0) { targetYear = year; break; }
       nextDate = null;
     }
     assert(nextDate, "下一次生日超出支持年份");
-    return { ...event, nextDate, days: daysUntil(nextDate, now), age: Math.max(0, now.getFullYear() - birthYear) };
+    return { ...event, nextDate, days: daysUntil(nextDate, now), age: Math.max(0, targetYear - birthYear) };
+  }
+  function ageText(event) {
+    return event.age === undefined ? "" : `${event.age}岁`;
   }
   function countdownCaption(event) {
-    return event.age === undefined ? event.name : `${event.name} · 今年满 ${event.age} 岁`;
+    return event.age === undefined ? event.name : `${event.name} · ${ageText(event)}`;
   }
   function countdownInput(value = "普通") {
     const types = { "普通": ["once", false], "其他": ["once", false], "阳历": ["solar", false], "农历": ["lunar", false], "闰月农历": ["lunar", true] };
@@ -353,7 +356,7 @@ const InfoLogic = (() => {
     return { plans, metrics, used, omittedModules: sections.length - plans.length };
   }
   return { clone, assert, str, dateParts, instant, daysUntil, dayText, normalizeParcel, normalizeTrain,
-    validate, empty, defaults, parcels, trains, countdowns, countdownGroups, isBirthday, countdownEvent, countdownCaption, countdownInput, countdownType, lunarToSolar, importItems, mergeItems, validateBackup,
+    validate, empty, defaults, parcels, trains, countdowns, countdownGroups, isBirthday, countdownEvent, ageText, countdownCaption, countdownInput, countdownType, lunarToSolar, importItems, mergeItems, validateBackup,
     truncate, metrics, planLayout, planDashboard, moduleIds, backgroundDefaults, validateBackground, cropRect };
 })();
 
@@ -846,7 +849,7 @@ function renderInfoDashboard({ sections, settings, family, urlFor, warning, back
     if (row.kind === "countdown") {
       const line = horizontal(parent, 21);
       text(line, L.truncate(row.name, row.age === undefined ? (small || columnMode ? 7 : 18) : (small || columnMode ? 5 : 12)), large ? 13 : 10);
-      if (row.age !== undefined) { line.addSpacer(4); text(line, `今年满${row.age}岁`, large ? 10 : 8, colors.muted); }
+      if (row.age !== undefined) { line.addSpacer(4); text(line, L.ageText(row), large ? 10 : 8, colors.muted); }
       line.addSpacer();
       const pill = line.addStack(); pill.layoutHorizontally(); pill.centerAlignContent();
       if (large) { pill.setPadding(2, 6, 2, 6); pill.cornerRadius = 5; pill.backgroundColor = row.days < 0 ? colors.line : colors.tint; }
@@ -1120,7 +1123,7 @@ function createInfoSuite() {
     while (true) {
       const birthday = type !== "其他", alert = new Alert();
       alert.title = existing ? "编辑倒计时" : birthday ? "新增生日" : "新增其他倒计时";
-      alert.message = birthday ? `当前：${type}生日。填写出生年月日，每年循环并显示今年满几岁。${type === "阳历" ? "2月29日平年按28日。" : "填写农历数字年月日，例如八月十五填 YYYY-08-15。支持1900—2100年；无对应闰月按普通月；三十遇小月按廿九。"}` : "按设备本地日期计算到目标日期的天数，不按年循环。";
+      alert.message = birthday ? `当前：${type}生日。填写出生年月日，每年循环并显示下次生日周岁（如 23岁）。${type === "阳历" ? "2月29日平年按28日。" : "填写农历数字年月日，例如八月十五填 YYYY-08-15。支持1900—2100年；无对应闰月按普通月；三十遇小月按廿九。"}` : "按设备本地日期计算到目标日期的天数，不按年循环。";
       [birthday ? "姓名／生日名称" : "事件名称", birthday ? `${type}出生日期 YYYY-MM-DD` : "目标日期 YYYY-MM-DD", "显示文案（可选）"].forEach((label, i) => alert.addTextField(label, values[i]));
       alert.addAction("保存"); if (existing) alert.addAction("修改类型／历法"); alert.addCancelAction("取消");
       const action = await alert.presentAlert(); if (action < 0) return;
@@ -1576,7 +1579,7 @@ function createInfoSuite() {
     try {
       const occurrence = L.countdownEvent(event);
       widget.addSpacer(); addText(widget, event.text || event.name, Font.semiboldSystemFont(17), colors.text);
-      if (occurrence.age !== undefined) { widget.addSpacer(4); addText(widget, `今年满 ${occurrence.age} 岁`, Font.systemFont(12), colors.secondary); }
+      if (occurrence.age !== undefined) { widget.addSpacer(4); addText(widget, L.ageText(occurrence), Font.systemFont(12), colors.secondary); }
       widget.addSpacer(6); addText(widget, String(Math.abs(occurrence.days)), Font.boldRoundedSystemFont(family === "small" ? 36 : 44), colors.accent);
       addText(widget, L.dayText(occurrence.days), Font.systemFont(12), colors.secondary);
       widget.addSpacer(4); addText(widget, `${L.countdownType(event)} · ${occurrence.nextDate}`, Font.systemFont(11), colors.secondary); widget.addSpacer();

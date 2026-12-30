@@ -80,13 +80,16 @@ for (const family of ["small", "medium", "large"]) {
 }
 
 const birthday = (date, calendar = "solar", extra = {}) => ({ id: date, name: date, date, text: "", calendar, ...extra });
-test("阳历生日每年循环、当天和次日切年，年龄为今年满岁", () => {
+test("阳历生日每年循环、当天和次日切年，年龄按下次生日周岁显示", () => {
   const event = birthday("1996-10-10");
   const today = L.countdownEvent(event, new Date(2026, 9, 10, 23, 59));
   assert.equal(today.days, 0); assert.equal(today.age, 30);
+  assert.equal(L.ageText(today), "30岁"); assert.equal(L.countdownCaption(today), "1996-10-10 · 30岁");
   const next = L.countdownEvent(event, new Date(2026, 9, 11));
-  assert.equal(next.nextDate, "2027-10-10"); assert.equal(next.age, 30);
+  assert.equal(next.nextDate, "2027-10-10"); assert.equal(next.age, 31);
   assert.equal(L.countdownEvent(event, new Date(2027, 0, 1)).age, 31);
+  const febSolar = L.countdownEvent(birthday("2004-02-15"), new Date(2026, 11, 30));
+  assert.equal(febSolar.nextDate, "2027-02-15"); assert.equal(febSolar.age, 23); assert.equal(L.ageText(febSolar), "23岁");
   assert.equal(L.countdownEvent(birthday("2000-02-29"), new Date(2027, 0, 1)).nextDate, "2027-02-28");
   assert.equal(L.countdownEvent(birthday("2000-02-29"), new Date(2028, 0, 1)).nextDate, "2028-02-29");
 });
@@ -96,8 +99,13 @@ test("农历春节、中秋、闰月与腊月跨年转换", () => {
   assert.equal(L.lunarToSolar(2023, 2, 1, true), "2023-03-22");
   const event = birthday("1996-08-15", "lunar");
   assert.equal(L.countdownEvent(event, new Date(2026, 8, 25)).days, 0);
-  assert.equal(L.countdownEvent(event, new Date(2026, 8, 26)).nextDate, "2027-09-15");
-  assert.equal(L.countdownEvent(birthday("1996-12-15", "lunar"), new Date(2026, 0, 1)).nextDate, L.lunarToSolar(2025, 12, 15));
+  assert.equal(L.countdownEvent(event, new Date(2026, 8, 25)).age, 30);
+  const nextLunar = L.countdownEvent(event, new Date(2026, 8, 26));
+  assert.equal(nextLunar.nextDate, "2027-09-15"); assert.equal(nextLunar.age, 31);
+  const febLunar = L.countdownEvent(birthday("2004-02-15", "lunar"), new Date(2026, 11, 30));
+  assert.equal(febLunar.nextDate, L.lunarToSolar(2027, 2, 15)); assert.equal(febLunar.age, 23);
+  const crossYear = L.countdownEvent(birthday("1996-12-15", "lunar"), new Date(2026, 0, 1));
+  assert.equal(crossYear.nextDate, L.lunarToSolar(2025, 12, 15)); assert.equal(crossYear.age, 29);
   const leap = birthday("2023-02-01", "lunar", { leapMonth: true });
   assert.equal(L.countdownEvent(leap, new Date(2023, 0, 1)).nextDate, "2023-03-22");
   assert.equal(L.countdownEvent(leap, new Date(2024, 0, 1)).nextDate, L.lunarToSolar(2024, 2, 1));

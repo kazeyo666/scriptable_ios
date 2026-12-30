@@ -145,10 +145,13 @@ test("生日管理可保存农历和年龄，独立倒计时脚本读取相同�
   await h.suite.run("countdowns");
   const data = h.suite.read("countdowns").data;
   assert.equal(data.events[0].calendar, "lunar");
-  assert.match(h.text(), new RegExp(`今年满 ${new Date().getFullYear() - 1996} 岁`));
+  const expectedAge = h.logic.countdownEvent(data.events[0]).age;
+  assert.match(h.text(), new RegExp(`${expectedAge}岁`));
+  assert.doesNotMatch(h.text(), /今年满|明年满/);
   const old = harness({ files: Object.fromEntries(h.files) });
   await old.evaluate(readFileSync(new URL("../scripts/倒计时.js", import.meta.url), "utf8"));
-  assert.match(old.text(), /今年满/); assert.match(old.text(), /农历/);
+  assert.match(old.text(), new RegExp(`${expectedAge}岁`)); assert.match(old.text(), /农历/);
+  assert.doesNotMatch(old.text(), /今年满|明年满/);
   assert.equal(old.requests.length, 0);
 });
 test("合并后的倒计时管理编辑保留农历与闰月字段", async () => {
@@ -174,7 +177,8 @@ for (const family of ["small", "medium", "large"]) {
       const names = h.text().match(/生日\d+/g);
       assert.ok(names.length <= 3 && names.length > 0);
       assert.deepEqual(names, ["生日10", "生日20", "生日30"].slice(0, names.length));
-      assert.match(h.text(), /今年满/);
+      assert.match(h.text(), /\d+岁/);
+      assert.doesNotMatch(h.text(), /今年满|明年满/);
       assert.equal(h.suite.read("countdowns").data.events.length, 5);
       assert.equal(h.requests.length, 0);
     }
@@ -353,7 +357,9 @@ test("统一倒计时保留指定事件参数，显示年龄并保留点击参�
   const original = JSON.stringify({ events, defaultId: "o" });
   const h = harness({ parameter: "我的生日", files: { [dataPath("countdowns")]: original } });
   await h.evaluate(readFileSync(new URL("../scripts/倒计时.js", import.meta.url), "utf8"));
-  assert.match(h.text(), /生日快乐/); assert.match(h.text(), new RegExp(`今年满 ${new Date().getFullYear() - 2000} 岁`));
+  const expectedAge = h.logic.countdownEvent(events[0]).age;
+  assert.match(h.text(), /生日快乐/); assert.match(h.text(), new RegExp(`${expectedAge}岁`));
+  assert.doesNotMatch(h.text(), /今年满|明年满/);
   assert.match(h.text(), /农历/); assert.doesNotMatch(h.text(), /项目交付/);
   assert.equal(new URL(h.rendered.url).searchParams.get("remoteScript"), "倒计时|我的生日");
   assert.equal(h.files.get(dataPath("countdowns")), original); assert.equal(h.requests.length, 0);

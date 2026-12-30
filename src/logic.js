@@ -67,7 +67,7 @@ const InfoLogic = (() => {
   function countdownEvent(event, now = new Date()) {
     if (!event.calendar || event.calendar === "once") return { ...event, nextDate: event.date, days: daysUntil(event.date, now) };
     const [birthYear, month, day] = birthdayParts(event);
-    let nextDate;
+    let nextDate, targetYear = birthYear;
     // 农历腊月可能落在下一阳历年，必须从上一农历年开始查找。
     for (let year = Math.max(birthYear, now.getFullYear() - (event.calendar === "lunar" ? 1 : 0)); year <= (event.calendar === "lunar" ? 2100 : 9999); year++) {
       if (event.calendar === "lunar") {
@@ -77,14 +77,17 @@ const InfoLogic = (() => {
         const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
         nextDate = dateString(year, month, Math.min(day, last));
       }
-      if (daysUntil(nextDate, now) >= 0) break;
+      if (daysUntil(nextDate, now) >= 0) { targetYear = year; break; }
       nextDate = null;
     }
     assert(nextDate, "下一次生日超出支持年份");
-    return { ...event, nextDate, days: daysUntil(nextDate, now), age: Math.max(0, now.getFullYear() - birthYear) };
+    return { ...event, nextDate, days: daysUntil(nextDate, now), age: Math.max(0, targetYear - birthYear) };
+  }
+  function ageText(event) {
+    return event.age === undefined ? "" : `${event.age}岁`;
   }
   function countdownCaption(event) {
-    return event.age === undefined ? event.name : `${event.name} · 今年满 ${event.age} 岁`;
+    return event.age === undefined ? event.name : `${event.name} · ${ageText(event)}`;
   }
   function countdownInput(value = "普通") {
     const types = { "普通": ["once", false], "其他": ["once", false], "阳历": ["solar", false], "农历": ["lunar", false], "闰月农历": ["lunar", true] };
@@ -349,6 +352,6 @@ const InfoLogic = (() => {
     return { plans, metrics, used, omittedModules: sections.length - plans.length };
   }
   return { clone, assert, str, dateParts, instant, daysUntil, dayText, normalizeParcel, normalizeTrain,
-    validate, empty, defaults, parcels, trains, countdowns, countdownGroups, isBirthday, countdownEvent, countdownCaption, countdownInput, countdownType, lunarToSolar, importItems, mergeItems, validateBackup,
+    validate, empty, defaults, parcels, trains, countdowns, countdownGroups, isBirthday, countdownEvent, ageText, countdownCaption, countdownInput, countdownType, lunarToSolar, importItems, mergeItems, validateBackup,
     truncate, metrics, planLayout, planDashboard, moduleIds, backgroundDefaults, validateBackground, cropRect };
 })();
