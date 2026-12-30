@@ -93,6 +93,20 @@ scriptable:///run?scriptName=%E5%BF%AB%E9%80%92&action=add&company=%E5%9C%86%E9%
 
 桌面组件选择 `快递`，参数留空；通过入口则填 `快递`。点击组件「刷新」或管理页「刷新取件码」会重新读取 Worker；信息面板启用快递栏时也会自动读取。旧入口参数 `多多买菜取件码` 自动转到 `快递`。先更新手机「入口.js」并同步，再把旧独立组件改选「快递」，旧「多多买菜取件码」脚本可手动删除。
 
+### Loon 插件配置（推荐）
+
+插件文件见 [Loon/pdd-pickup.plugin](Loon/pdd-pickup.plugin)（采用纯英文文件名避免部分客户端导入中文链接转义失败，Loon 内显示中文名「多多买菜取件码」），包含 [pdd-pickup-capture.js](Loon/pdd-pickup-capture.js) 和 [pdd-pickup-refresh.js](Loon/pdd-pickup-refresh.js)：
+
+1. 在 Loon「配置 → 插件」点右上角 `+`，粘贴以下直链安装：
+   ```text
+   https://raw.githubusercontent.com/kazeyo666/scriptable_ios/main/Loon/pdd-pickup.plugin
+   ```
+2. 在插件参数界面填写 **Worker 地址**（HTTPS 根地址，如 `https://你的名称.workers.dev`）和 **上传令牌**（`WRITE_TOKEN`），保存并启用插件。配置会同步写入 Loon 本机 `$persistentStore`。
+3. 确保 Loon 已开启 **MITM** 与 **脚本** 总开关，且已安装并完全信任 Loon CA 证书。
+4. 在微信或拼多多中打开一次多多买菜取件码页面，收到「多多买菜登录凭证已保存」通知后，可在插件内点进「多多买菜自动刷新」手动运行一次验证；此后每 15 分钟自动查询并同步到 Worker。
+
+### Quantumult X 配置
+
 Quantumult X 上游定时任务见 [多多买菜自动刷新.js](QuantumultX/多多买菜自动刷新.js)。任务使用本机 `$prefs` 的 `pdd_pickup_worker_url` 和 `pdd_pickup_write_token`，与 Scriptable 的读取配置分开。日志版本为 `2026-10-13-v4`；成功取得有效包裹业务结果后，查不到包裹（待取列表缺省、null或空数组）才上传 `packages: []`；查到则上传取件码。超时、登录失效、缺少业务结果、结构错误或包裹仍存在却缺少取件码时保留旧数据，不误判为已取件。无需手动写入，也不猜测数字状态码。只有 Worker 上传成功后才报告已清空并更新本机结果；上传失败会明确说明旧数据尚未清除。公开代码不包含令牌或 Cookie，接口所需上传权限由 Worker 验证。
 
 

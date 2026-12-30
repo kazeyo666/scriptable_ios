@@ -1,0 +1,17 @@
+#!name = 多多买菜取件码
+#!desc = 捕获多多买菜取件页登录请求，并定时查询待取包裹同步到 Cloudflare Worker（供 Scriptable 快递与信息面板展示）。首次使用请填写 Worker 地址与上传令牌，开启 MITM 后打开一次多多买菜取件码页面。
+#!author = kazeyo666
+#!homepage = https://github.com/kazeyo666/scriptable_ios
+#!system = iOS,iPadOS
+
+[Argument]
+worker = input, "", tag = Worker 地址, desc = HTTPS 根地址，例如 https://你的名称.workers.dev
+token = input, "", tag = 上传令牌, desc = Worker /api/update 使用的 WRITE_TOKEN
+capture = switch, true, tag = 捕获登录凭证, desc = 打开多多买菜取件页时自动保存本机登录请求
+
+[Script]
+http-request ^https:\/\/m\.pinduoduo\.net\/mdkd\/package\/?(\?.*)?$ script-path=https://raw.githubusercontent.com/kazeyo666/scriptable_ios/main/Loon/pdd-pickup-capture.js, tag=多多买菜登录凭证, enable={capture}
+cron "*/15 * * * *" script-path=https://raw.githubusercontent.com/kazeyo666/scriptable_ios/main/Loon/pdd-pickup-refresh.js, tag=多多买菜自动刷新, timeout=30, argument=[{worker},{token}]
+
+[MITM]
+hostname = m.pinduoduo.net
